@@ -426,6 +426,15 @@ async def register_user(
         db.add(user)
         await db.flush()
 
+    # With the OTP gate off there is no second step that could ever set
+    # this, so stamp it here — otherwise every signup lands in the
+    # unverified state that blocks login and hides the row from the admin
+    # user list.
+    if not get_settings().EMAIL_VERIFICATION_REQUIRED:
+        user.email_verified = True
+        user.email_verified_at = datetime.utcnow()
+        await db.flush()
+
     if referral_code:
         await _consume_referral(db, user.id, referral_code)
 
@@ -490,7 +499,11 @@ async def login_user(
     # back to the OTP screen they simply re-run signup with the same email;
     # register_user reclaims the unverified stub and issues a fresh code.
     # Demo accounts are exempt (they verify nothing and use a separate flow).
-    if not getattr(user, "email_verified", False) and not getattr(user, "is_demo", False):
+    if (
+        get_settings().EMAIL_VERIFICATION_REQUIRED
+        and not getattr(user, "email_verified", False)
+        and not getattr(user, "is_demo", False)
+    ):
         raise AuthServiceError(
             "Please verify your email before logging in. Re-register with the "
             "same email to receive a fresh verification code.",

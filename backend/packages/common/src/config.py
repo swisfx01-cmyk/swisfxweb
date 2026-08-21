@@ -76,6 +76,13 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     SMTP_USE_TLS: bool = True
 
+    # Gate new signups on an emailed OTP. Requires working SMTP — with
+    # SMTP_HOST empty the OTP send fails 503 and nobody can ever finish
+    # signup. Set false to stamp email_verified at registration instead,
+    # which also drops the OTP modal from the UI (the frontend gate reads
+    # user.email_verified). Turn it back on once SMTP is configured.
+    EMAIL_VERIFICATION_REQUIRED: bool = True
+
     # Market data provider (Infoway.io) — fallback when Corecen LP not configured
     INFOWAY_API_KEY: str = ""
     INFOWAY_API_URL: str = "https://api.infoway.io"
