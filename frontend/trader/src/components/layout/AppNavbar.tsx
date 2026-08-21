@@ -23,7 +23,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
   Bitcoin,
-  Bot,
   ChevronDown,
   Copy,
   FileText,
@@ -86,7 +85,6 @@ const PRIMARY_ITEMS: readonly [NavItem, ...NavItem[]] = [
     ],
   },
   { label: 'Affiliates', href: '/business', icon: Users, tourKey: 'affiliates' },
-  { label: 'AI Strategies', href: '/ai-strategies', icon: Bot, isNew: true },
 ];
 
 /** Secondary nav items (live under the "More" dropdown on lg+). */
