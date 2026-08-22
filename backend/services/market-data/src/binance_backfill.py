@@ -27,6 +27,8 @@ import time
 
 import httpx
 
+from sqlalchemy import text
+
 from packages.common.src.database import AsyncSessionLocal
 from packages.common.src.bars_store import (
     TF_SECONDS, ensure_bars_table, grid_snap, read_bars, upsert_bars,
@@ -228,6 +230,67 @@ async def fill_gaps(client: httpx.AsyncClient, symbol: str, tf: str) -> int:
     return written
 
 
+async def reconcile_provider_bars(
+    client: httpx.AsyncClient, symbol: str, tf: str, max_ranges: int = 12,
+) -> int:
+    """Replace aggregator-written candles with Binance's official OHLC.
+
+    Two writers share `ohlc_bars`. The live aggregator builds candles from the
+    ticks it happens to see, so a sparse or interrupted window yields a bar
+    whose open does not connect to the previous close — measured on
+    production: 22 of 249 consecutive 5m bars jumping >5bp, worst 119bp
+    (~$920 on BTC). Those discontinuities ARE the "candle breakouts" on the
+    chart; the series has no missing timestamps at all.
+
+    `volume = 0` is the aggregator's signature. It does not track traded
+    volume, while every Binance kline for these eight pairs carries real
+    volume — they are the most liquid books on the exchange and a 24/7
+    market has no empty candle. So a closed bar with zero volume is one the
+    provider never confirmed, and it gets refetched and overwritten.
+
+    This is self-limiting: once a slot holds provider data its volume is
+    non-zero and it is never selected again. The in-progress candle is left
+    alone — it legitimately has no provider bar yet, and it is what keeps the
+    chart moving between passes.
+    """
+    pair = BINANCE_PAIRS.get(symbol)
+    interval = TF_TO_INTERVAL.get(tf)
+    if not pair or not interval:
+        return 0
+    tf_s = TF_SECONDS[tf]
+    # Only CLOSED slots: the current one has no provider candle yet.
+    current_slot = (int(time.time()) // tf_s) * tf_s
+
+    async with AsyncSessionLocal() as session:
+        rows = (await session.execute(text(
+            "SELECT ts FROM ohlc_bars "
+            "WHERE symbol = :s AND tf = :tf AND volume = 0 AND ts < :cur "
+            "ORDER BY ts"
+        ), {"s": symbol.upper(), "tf": tf, "cur": current_slot})).all()
+    suspect = [int(r[0]) for r in rows]
+    if not suspect:
+        return 0
+
+    ranges = group_slots(suspect, tf_s)
+    logger.info(
+        "reconcile %s %s: %d unconfirmed bar(s) in %d range(s) — refetching from provider",
+        symbol, tf, len(suspect), len(ranges),
+    )
+    written = 0
+    # Cap the work per pass so one very stale series cannot monopolise the
+    # rate budget; the remainder is picked up next hour.
+    for lo, hi in ranges[:max_ranges]:
+        span = (hi - lo) // tf_s + 1
+        page = await _fetch_page(
+            client, pair, interval,
+            start_ms=lo * 1000, end_ms=(hi + tf_s) * 1000 - 1,
+            limit=min(MAX_KLINES_PER_PAGE, span + 2),
+        )
+        written += await _store(symbol, tf, page)
+        await asyncio.sleep(_PAGE_PAUSE)
+    return written
+
+
 async def top_up(client: httpx.AsyncClient, symbol: str, tf: str) -> int:
     """Pull the newest closed candles so stored history meets the live bar.
 
@@ -239,14 +302,26 @@ async def top_up(client: httpx.AsyncClient, symbol: str, tf: str) -> int:
     interval = TF_TO_INTERVAL.get(tf)
     if not pair or not interval:
         return 0
-    page = await _fetch_page(client, pair, interval, limit=200)
+    page = await _fetch_page(client, pair, interval, limit=MAX_KLINES_PER_PAGE)
     return await _store(symbol, tf, page)
 
 
 async def run_once(
     symbols: list[str] | None = None, timeframes: list[str] | None = None,
+    deep: bool = True,
 ) -> int:
-    """One full pass: depth, then holes, then tail, for every pair/timeframe."""
+    """One pass over every pair/timeframe.
+
+    `deep=True` (hourly) does the lot: extend history to the target depth,
+    scan the whole stored grid for holes, reconcile unconfirmed bars, top up
+    the tail.
+
+    `deep=False` (every few minutes) runs only the two cheap steps that keep
+    the VISIBLE part of the chart honest — reconcile and top up. At steady
+    state that is one request per series and no full-grid read, which is what
+    lets it run often enough that an aggregator-written bar is replaced by
+    provider truth within minutes instead of within the hour.
+    """
     syms = symbols or list(BINANCE_PAIRS)
     tfs = timeframes or list(TARGET_BARS)
     started = time.monotonic()
@@ -257,15 +332,18 @@ async def run_once(
         for sym in syms:
             for tf in tfs:
                 try:
-                    total += await backfill_symbol(client, sym, tf)
-                    total += await fill_gaps(client, sym, tf)
+                    if deep:
+                        total += await backfill_symbol(client, sym, tf)
+                        total += await fill_gaps(client, sym, tf)
+                    total += await reconcile_provider_bars(client, sym, tf)
                     total += await top_up(client, sym, tf)
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
                     logger.warning("backfill pass failed for %s %s: %s", sym, tf, exc)
     logger.info(
-        "binance backfill pass done: %d bars written across %d symbol(s) x %d tf in %.1fs",
-        total, len(syms), len(tfs), time.monotonic() - started,
+        "binance %s pass done: %d bars written across %d symbol(s) x %d tf in %.1fs",
+        "deep" if deep else "refresh", total, len(syms), len(tfs),
+        time.monotonic() - started,
     )
     return total

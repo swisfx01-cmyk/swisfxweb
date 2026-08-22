@@ -559,16 +559,21 @@ class MarketDataService:
             await asyncio.sleep(15.0)
         except asyncio.CancelledError:
             raise
+        cycle = 0
         while self.running:
             try:
-                await binance_backfill.run_once()
+                # Deep pass on the first run of each hour, cheap refresh in
+                # between. The refresh is what stops an aggregator-written
+                # candle from standing as history long enough to be seen: it
+                # replaces one with provider truth within minutes.
+                deep = (cycle % 12 == 0)
+                await binance_backfill.run_once(deep=deep)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 logger.warning("Binance history pass failed: %s", exc)
-            # Hourly. 1m bars top up far more often than that via the live
-            # aggregator; this pass is for depth and for healing holes.
-            for _ in range(360):
+            cycle += 1
+            for _ in range(30):          # 5 minutes
                 if not self.running:
                     return
                 await asyncio.sleep(10)
