@@ -93,6 +93,7 @@ const config: Config = {
           /* Surfaces */
           canvas:   'var(--mkt-bg-canvas)',
           surface:  'var(--mkt-bg-surface)',
+          subtle:   'var(--mkt-bg-subtle)',
           deep:     'var(--mkt-bg-deep)',
           'deep-2': 'var(--mkt-bg-deep-2)',
           /* Ink */
@@ -101,6 +102,8 @@ const config: Config = {
             secondary: 'var(--mkt-ink-secondary)',
             tertiary:  'var(--mkt-ink-tertiary)',
             inverse:   'var(--mkt-ink-inverse)',
+            /* The grey tail of a two-tone headline — `text-mkt-ink-muted`. */
+            muted:     'var(--mkt-ink-muted)',
           },
           /* Hairlines */
           line:        'var(--mkt-line)',
@@ -174,6 +177,11 @@ const config: Config = {
         'section-y-mobile':   '64px',
         'section-y-desktop':  '96px',
         'gutter':             '24px',
+        /* One clamped rhythm for every marketing section — `py-section`.
+           Supersedes the two stepped values above, which are kept only
+           because existing pages still reference them. */
+        'section':            'var(--mkt-section-y, clamp(72px, 9vw, 180px))',
+        'section-tight':      'var(--mkt-section-y-tight, clamp(48px, 6vw, 120px))',
       },
       backdropBlur: { xs: '2px', glass: '16px', 'glass-heavy': '24px', 'glass-ultra': '40px' },
       animation: {
@@ -250,6 +258,14 @@ const config: Config = {
         'mkt-nav':       '0 1px 0 rgba(11, 27, 51, 0.04)',
         /* Legacy `nav` alias kept for any code that already references it. */
         'nav':           '0 1px 0 rgba(11, 27, 51, 0.04)',
+
+        /* ── Marketing surface elevation ────────────────────────
+           The hairline-only rule holds for data-dense chrome; the
+           marketing pages are soft rectangles that need to lift off
+           the canvas on hover. */
+        'mkt-card':      'var(--mkt-shadow-card, 0 1px 2px rgba(10,10,10,.04), 0 8px 24px rgba(10,10,10,.06))',
+        'mkt-lift':      'var(--mkt-shadow-lift, 0 2px 4px rgba(10,10,10,.05), 0 18px 44px rgba(10,10,10,.10))',
+        'mkt-hero':      'var(--mkt-shadow-hero, 0 32px 80px rgba(10,10,10,.28))',
 
         /* ── Trader app legacy shadows ──────────────────────────── */
         'modal':         '0 8px 32px rgba(0,0,0,0.6)',

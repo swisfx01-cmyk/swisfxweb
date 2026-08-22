@@ -138,6 +138,12 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
       ? rawPathname || ''
       : rawPathname.replace(/\/+$/, '')
   const isLight = LIGHT_MARKETING_PATHS.has(pathname)
+  /* The home page is its own mode: still a "light marketing path" for
+     footer/chrome selection, but painted black because its hero is a
+     full-bleed photograph and a white band under it would split the
+     page in two. `dark-home` re-points the --mkt-* tokens (see
+     styles/marketing.css) so every section below follows. */
+  const isHome = pathname === '/'
 
   /* Force the html background to match the page surface so overscroll
    * doesn't reveal a stale dark/light stripe. Without this, dark home
@@ -149,7 +155,11 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
     const prevBg = html.style.backgroundColor
     const prevColor = html.style.color
 
-    if (isLight) {
+    if (isHome) {
+      html.setAttribute('data-theme', 'dark')
+      html.style.backgroundColor = '#000000'
+      html.style.color = '#ffffff'
+    } else if (isLight) {
       html.setAttribute('data-theme', 'light')
       html.style.backgroundColor = '#ffffff'
       html.style.color = '#111827'
@@ -164,10 +174,10 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
       html.style.backgroundColor = prevBg
       html.style.color = prevColor
     }
-  }, [isLight])
+  }, [isLight, isHome])
 
   return (
-    <LangProvider defaultLang="fr">
+    <LangProvider>
     <PopupProvider>
       <ScrollProgress />
       {/* Wrapper attributes per mode:
@@ -184,15 +194,22 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
                                 theme without re-checking the URL. */}
       <div
         {...(isLight ? {} : { 'data-mkt': 'true' })}
-        data-page-mode={isLight ? 'light' : 'dark'}
+        data-page-mode={isHome ? 'dark-home' : isLight ? 'light' : 'dark'}
         className={
-          isLight
-            ? 'min-h-screen bg-white text-gray-900'
-            : 'landing-root min-h-screen bg-[#08090b] text-[#f5f5f5]'
+          isHome
+            ? 'min-h-screen bg-black text-white'
+            : isLight
+              ? 'min-h-screen bg-white text-gray-900'
+              : 'landing-root min-h-screen bg-[#08090b] text-[#f5f5f5]'
         }
       >
         <MarketingNavbar
           activePage={ACTIVE_PAGE_BY_PATH[pathname] ?? 'private'}
+          /* The home hero is a full-bleed photograph, so the chrome sits
+             ON it: no pill, white type, and a blurred black bar that
+             fades in once you scroll past the image. Every other route
+             keeps the white pill. */
+          theme={pathname === '/' ? 'over-dark' : 'light'}
           subNavLeft={null}
           subNavRight={null}
         />

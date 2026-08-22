@@ -65,7 +65,7 @@ export default function JoinUs() {
             <span>See more</span>
             <Plus className="w-4 h-4" strokeWidth={2.5} />
           </a>
-          <Button variant="primary" className="px-8 py-3 rounded-md">
+          <Button variant="primary">
             All jobs
           </Button>
         </div>

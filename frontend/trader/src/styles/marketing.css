@@ -20,10 +20,21 @@
    (radius 0–4px). All deviations from this should be loud.
    ============================================================ */
 
-[data-mkt] {
+/* Token DECLARATIONS resolve on every marketing page, light or dark.
+   `data-mkt` is only set on dark pages, but `data-page-mode` is set on
+   both (see `(landing)/layout.tsx`), so binding the variables to both
+   selectors is what lets a light section reach for `bg-mkt-deep` or
+   `text-mkt-ink-muted` at all. The BASE rules (background/colour/font,
+   heading sizes) stay scoped to `[data-mkt]` further down: those are
+   opinionated defaults the light pages set for themselves, and pulling
+   them in here would restyle ~30 routes as a side effect of adding a
+   colour token. */
+[data-mkt],
+[data-page-mode] {
   /* ── Surfaces ───────────────────────────────────────────── */
   --mkt-bg-canvas:    #FFFFFF;   /* pure white — primary page bg */
   --mkt-bg-surface:   #FFFFFF;   /* white — cards / elevated panels */
+  --mkt-bg-subtle:    #FAFAFA;   /* off-white — inset panels, the hero shell */
   --mkt-bg-deep:      #0A0A0A;   /* dark band — utility bar, ticker, dark sections */
   --mkt-bg-deep-2:    #1A1A1A;   /* elevated dark */
 
@@ -45,6 +56,73 @@
   /* ── One allowed elevation: sticky nav stroke ───────────── */
   --mkt-nav-shadow:  0 1px 0 rgba(10, 10, 10, 0.06);
 
+  /* ── Ink, continued ─────────────────────────────────────── */
+  /* The second half of a headline, set in grey while the first half
+     stays near-black. One phrase, two weights of attention — the
+     reference sites lead with this and it is the single cheapest way
+     to make a plain sentence read as designed. */
+  --mkt-ink-muted:   #A3A3A3;
+
+  /* ── Radius ─────────────────────────────────────────────── */
+  /* The hairline-and-sharp-corners rule above is superseded for the
+     marketing surface: the references are built on soft rectangles.
+     Quote tables and form controls keep their sharp corners. */
+  --mkt-radius-sm:    8px;
+  --mkt-radius-md:    16px;   /* cards */
+  --mkt-radius-lg:    24px;   /* hero shell, large panels */
+  --mkt-radius-pill:  999px;  /* every button and tag */
+
+  /* ── Vertical rhythm ────────────────────────────────────── */
+  /* One section-padding value for the whole site. Sections used to pick
+     their own py-16/py-20/py-24/py-28, which is why the page never held
+     a beat. Clamped rather than stepped through breakpoints so the
+     rhythm scales continuously instead of jumping at `md`. */
+  --mkt-section-y:       clamp(72px, 9vw, 180px);
+  --mkt-section-y-tight: clamp(48px, 6vw, 120px);
+
+  /* ── Elevation ──────────────────────────────────────────── */
+  --mkt-shadow-card:  0 1px 2px rgba(10, 10, 10, 0.04),
+                      0 8px 24px rgba(10, 10, 10, 0.06);
+  --mkt-shadow-lift:  0 2px 4px rgba(10, 10, 10, 0.05),
+                      0 18px 44px rgba(10, 10, 10, 0.10);
+  /* Cast under the inset hero so the dark shell reads as sitting on
+     the page rather than punched out of it. */
+  --mkt-shadow-hero:  0 32px 80px rgba(10, 10, 10, 0.28);
+}
+
+/* ── Home page: the same tokens, inverted ───────────────────
+   The home hero is a full-bleed black photograph, so the sections
+   under it are black too — a white band starting directly beneath the
+   image would cut the page in half.
+
+   This is a token override, not a second set of components. Everything
+   below the hero already paints with `bg-mkt-*` / `text-mkt-*`, so
+   re-pointing eight variables flips the whole page and nothing has to
+   know it is on a dark background. Anything still hardcoding `bg-white`
+   or `text-gray-*` will NOT follow — those were converted with it. */
+[data-page-mode='dark-home'] {
+  --mkt-bg-canvas:     #000000;
+  --mkt-bg-surface:    #0E0E0E;
+  --mkt-bg-subtle:     #090909;
+  --mkt-bg-deep:       #000000;
+  --mkt-bg-deep-2:     #141414;
+
+  --mkt-ink-primary:   #FFFFFF;
+  --mkt-ink-secondary: rgba(255, 255, 255, 0.62);
+  --mkt-ink-tertiary:  rgba(255, 255, 255, 0.42);
+  --mkt-ink-muted:     rgba(255, 255, 255, 0.45);
+  --mkt-ink-inverse:   #000000;
+
+  --mkt-line:          rgba(255, 255, 255, 0.12);
+
+  /* Shadows do nothing on black. Hairlines carry the elevation
+     instead, so the card tokens go transparent rather than smearing
+     a grey haze under every panel. */
+  --mkt-shadow-card:   0 0 0 0 transparent;
+  --mkt-shadow-lift:   0 18px 44px rgba(0, 0, 0, 0.6);
+}
+
+[data-mkt] {
   /* ── Base typography binding ────────────────────────────── */
   background-color: var(--mkt-bg-canvas);
   color: var(--mkt-ink-primary);

@@ -15,7 +15,7 @@ export default function MmHero() {
         </p>
 
         <div className="mt-7 flex flex-wrap items-center gap-5">
-          <Button variant="primary" className="px-6 py-3 rounded-md">
+          <Button variant="primary">
             Become a partner
           </Button>
           <a

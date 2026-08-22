@@ -110,7 +110,7 @@ export default function Strategy() {
             </ol>
 
             <div className="mt-8">
-              <Button variant="primary" className="px-6 py-3 rounded-md">
+              <Button variant="primary">
                 Work with us
               </Button>
             </div>

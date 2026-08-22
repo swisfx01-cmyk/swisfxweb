@@ -85,7 +85,7 @@ export default function GetInTouch() {
           </div>
 
           <div className="mt-6">
-            <Button variant="primary" type="submit" className="w-full py-3 rounded-md">
+            <Button variant="primary" type="submit" className="w-full">
               Submit
             </Button>
           </div>

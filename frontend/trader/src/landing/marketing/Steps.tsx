@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import Button from './ui/Button'
-import { HEADING_SECTION } from './ui/headings'
+import { HEADING_SECTION, HEADING_MUTED } from './ui/headings'
+import ScrollReveal from '@/landing/components/animations/ScrollReveal'
 import { useLang } from '@/landing/i18n/LangProvider'
 
 /* Reference-style cards: each card uses its own full-bleed artwork as
@@ -18,11 +19,12 @@ const STEPS = [
 export default function Steps() {
   const { t } = useLang()
   return (
-    <section className="bg-white">
-      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-20 md:py-28">
+    <section className="bg-mkt-canvas">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-section">
+        <ScrollReveal>
         <div className="max-w-3xl mx-auto text-center">
           <h2 className={HEADING_SECTION}>
-            {t('steps.titleA')} <span className="text-[#D91F26]">{t('steps.titleB')}</span>
+            {t('steps.titleA')} <span className={HEADING_MUTED}>{t('steps.titleB')}</span>
           </h2>
         </div>
 
@@ -73,6 +75,7 @@ export default function Steps() {
             {t('steps.cta')}
           </Button>
         </div>
+        </ScrollReveal>
       </div>
     </section>
   )

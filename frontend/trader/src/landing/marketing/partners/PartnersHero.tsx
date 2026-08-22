@@ -27,7 +27,7 @@ export default function PartnersHero() {
             SwisFX&apos;s financial strength, transparency and security.
           </p>
           <div className="mt-8">
-            <Button variant="primary" className="px-6 py-3 rounded-md">
+            <Button variant="primary">
               Become a partner
             </Button>
           </div>

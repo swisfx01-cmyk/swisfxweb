@@ -86,7 +86,7 @@ export default function BecomePartnerForm() {
           </div>
 
           <div className="mt-6 flex justify-end">
-            <Button variant="primary" type="submit" className="px-10 py-3 rounded-md">
+            <Button variant="primary" type="submit">
               Submit
             </Button>
           </div>

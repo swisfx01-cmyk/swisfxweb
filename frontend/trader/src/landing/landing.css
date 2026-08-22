@@ -170,27 +170,32 @@
      reads as a physical, pressable button. On :active the face
      drops into its base (the "squish"). Orange theme = #D91F26;
      base/drop use a darker orange (#B23A12) instead of black. */
+  /* The tertiary "read on" link.
+     Was a chunky filled pill with a hard drop shadow, which put a third
+     button weight next to the primary and outline pills and made every
+     "Explore" read as loud as the sign-up CTA. It is now the underlined
+     tracked label the reference sites use for the same job: present
+     enough to click, quiet enough that the real CTA still wins. */
   .fx-explore-btn {
-    display: inline-flex; align-items: center; gap: .5rem;
-    background: #FBF8F2;
-    color: #D91F26;
-    font-weight: 700;
+    display: inline-flex; align-items: center; gap: .625rem;
+    background: transparent;
+    color: var(--mkt-ink-primary, #0A0A0A);
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
     line-height: 1;
-    padding: .7rem 1.5rem;
-    border-radius: 9999px;
-    border: 2px solid #D91F26;
-    box-shadow: 0 2px 0 0 #B23A12,
-                0 6px 12px -5px rgba(178,58,18,0.45);
-    transform: translateY(0);
-    transition: transform .12s cubic-bezier(.2,.8,.3,1.2),
-                box-shadow .12s ease, background .12s ease;
+    padding: .5rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--mkt-line, #E5E5E5);
+    border-radius: 0;
+    box-shadow: none;
+    transition: color .2s ease, border-color .2s ease;
     cursor: pointer;
   }
-  .fx-explore-btn:hover { background: #FFFDF8; }
-  .fx-explore-btn:active {
-    transform: translateY(2px);
-    box-shadow: 0 0 0 0 #B23A12,
-                0 2px 6px -2px rgba(178,58,18,0.40);
+  .fx-explore-btn:hover {
+    color: var(--mkt-accent, #D91F26);
+    border-bottom-color: var(--mkt-accent, #D91F26);
   }
 
   /* ── Type ──────────────────────────────────────────────── */

@@ -15,7 +15,7 @@ export default function IbHero() {
             rewarded in the process.
           </p>
           <div className="mt-6">
-            <Button variant="primary" className="px-6 py-3 rounded-md">
+            <Button variant="primary">
               Become a partner
             </Button>
           </div>

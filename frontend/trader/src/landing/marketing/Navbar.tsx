@@ -3,94 +3,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ChevronRight, Globe, Menu, X, Download, Monitor } from 'lucide-react'
+import { ChevronRight, Menu, X, Download } from 'lucide-react'
 import Button from './ui/Button'
 import { slugify } from './ui/slugify'
 import { useLang } from '@/landing/i18n/LangProvider'
-import { LANGS } from '@/landing/i18n/dict'
 import { useAuthStore } from '@/stores/authStore'
-
-/** Globe dropdown listing every available language. Rendered in the
- *  desktop action cluster AND next to the mobile hamburger — the old
- *  FR/EN toggle lived only in the desktop-only container, so phones
- *  had no language control at all. */
-function LangMenu({ compact = false }: { compact?: boolean }) {
-  const { lang, setLang } = useLang()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('touchstart', onDown)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('touchstart', onDown)
-    }
-  }, [menuOpen])
-
-  const current = LANGS.find((l) => l.code === lang) ?? LANGS[0]!
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setMenuOpen((v) => !v)}
-        className={`inline-flex items-center gap-1 text-gray-900 rounded-full hover:bg-gray-100 transition-colors ${
-          compact ? 'text-[12px] px-1.5 py-1' : 'text-[13px] px-2 py-1'
-        }`}
-        aria-label="Change language"
-        aria-haspopup="listbox"
-        aria-expanded={menuOpen}
-      >
-        <Globe className="w-4 h-4 text-[#D91F26]" strokeWidth={2} />
-        <span className="font-semibold uppercase">{current.label}</span>
-      </button>
-      {menuOpen && (
-        <div
-          className="absolute right-0 top-full mt-2 w-36 rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/10 z-[70]"
-          role="listbox"
-          aria-label="Languages"
-        >
-          {LANGS.map((l) => (
-            <button
-              key={l.code}
-              type="button"
-              role="option"
-              aria-selected={l.code === lang}
-              onClick={() => {
-                setLang(l.code)
-                setMenuOpen(false)
-              }}
-              className={`block w-full px-3.5 py-2 text-left text-[13px] hover:bg-gray-50 transition-colors ${
-                l.code === lang ? 'font-semibold text-[#D91F26]' : 'text-gray-900'
-              }`}
-            >
-              {l.nativeName}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/**
- * Comprehensive SwisFX marketing Navbar, ported from the legacy
- * Swistrade Next.js site. The legacy app's `LanguageDrawer` (a
- * full-screen i18n region/language picker) was dropped — the trader
- * app does not ship i18n. The Globe button below is a static label.
- *
- * NOTE: the trader app's `(landing)/layout.tsx` already renders a
- * Navbar for marketing routes. This component is intentionally not
- * mounted there — it lives here so the entire marketing chrome is
- * preserved in code, available if a future page needs the multi-tier
- * sub-nav with the PRIVATE / PARTNERS / INSTITUTIONAL / CAREERS / GROUP
- * hover dropdowns that the legacy site shipped with.
- */
 
 type CardAccent = 'currency' | 'metals' | 'crypto' | 'platform' | 'news' | 'pricing'
 type FeaturedAccent = 'orange' | 'image' | 'plain'
@@ -123,10 +40,16 @@ export interface SubNavLink {
   groups?: LinkGroupItem[]
 }
 
-type ActivePage = 'private' | 'partners' | 'institutional' | 'careers' | 'group' | 'markets' | 'platforms' | 'white-label' | 'about' | 'contact' | 'policy' | 'liquidity'
+type ActivePage = 'private' | 'partners' | 'institutional' | 'careers' | 'group' | 'markets' | 'platforms' | 'white-label' | 'about' | 'contact' | 'policy'
 
 export interface NavbarProps {
   activePage?: ActivePage
+  /**
+   * `over-dark` is the reference chrome: no pill, no fill, white type
+   * sitting directly on the hero image, with a blurred black bar fading
+   * in once you scroll off it. Light pages keep the white pill.
+   */
+  theme?: 'light' | 'over-dark'
   showCta?: boolean
   subNavLeft?: SubNavLink[] | null
   subNavRight?: SubNavLink[] | null
@@ -134,7 +57,6 @@ export interface NavbarProps {
 
 const NAV_LINKS: { label: string; key: ActivePage; href: string; external?: boolean }[] = [
   { label: 'Platforms', key: 'platforms', href: '/platforms' },
-  { label: 'Liquidity', key: 'liquidity', href: 'https://liquidity.swisfx.com', external: true },
   { label: 'Partners', key: 'partners', href: '/partners' },
   { label: 'Policy', key: 'policy', href: '/policy' },
   { label: 'About', key: 'about', href: '/about' },
@@ -361,15 +283,27 @@ function SubNavItem({ link, onHover, isActive }: SubNavItemProps) {
 
 export default function MarketingNavbar({
   activePage = 'private',
+  theme = 'light',
   showCta = true,
   subNavLeft = null,
   subNavRight = null,
 }: NavbarProps) {
   const [open, setOpen] = useState(false)
   const [hoveredLabel, setHoveredLabel] = useState<string | null>(null)
-  // Desktop-terminal download dropdown (Windows / macOS choice on click).
-  const [terminalMenuOpen, setTerminalMenuOpen] = useState(false)
   const { t } = useLang()
+  const onDark = theme === 'over-dark'
+
+  // A transparent bar over the hero has nothing behind it once the page
+  // scrolls into the sections below, so white links would sit on white.
+  // Past the first viewport the bar takes a blurred black background.
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    if (!onDark) return
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [onDark])
 
   // Marketing pages don't live inside an auth provider, so the store
   // starts unauthenticated even when the cookie is present. Kick off
@@ -400,8 +334,22 @@ export default function MarketingNavbar({
   )
 
   return (
-    <header className="sticky top-3 md:top-4 z-50 mx-3 md:mx-4 lg:mx-5 rounded-2xl bg-white/55 backdrop-blur-2xl backdrop-saturate-150 ring-1 ring-black/5 shadow-[0_8px_30px_rgba(0,0,0,0.06)] supports-[backdrop-filter]:bg-white/45">
-      <nav className="w-full mx-auto px-3 md:px-4 lg:px-5 relative flex items-center gap-3 h-16 md:h-[68px]">
+    <header
+      className={
+        onDark
+          ? `sticky top-0 z-50 transition-colors duration-300 ${
+              scrolled
+                ? 'bg-black/70 backdrop-blur-xl border-b border-white/10'
+                : 'bg-transparent border-b border-transparent'
+            }`
+          : 'sticky top-3 md:top-4 z-50 mx-3 md:mx-4 lg:mx-5 rounded-2xl bg-white/55 backdrop-blur-2xl backdrop-saturate-150 ring-1 ring-black/5 shadow-[0_8px_30px_rgba(0,0,0,0.06)] supports-[backdrop-filter]:bg-white/45'
+      }
+    >
+      <nav
+        className={`w-full mx-auto relative flex items-center gap-3 h-16 md:h-[68px] ${
+          onDark ? 'px-6 md:px-12 lg:px-20' : 'px-3 md:px-4 lg:px-5'
+        }`}
+      >
         <div className="shrink-0">
           <Wordmark />
         </div>
@@ -409,11 +357,15 @@ export default function MarketingNavbar({
         <ul className="hidden lg:flex flex-1 items-center justify-center gap-3 xl:gap-5 2xl:gap-6">
           {NAV_LINKS.map((link) => {
             const active = link.key === activePage
-            const cls = `whitespace-nowrap text-[13px] 2xl:text-[14px] font-semibold tracking-tight transition-colors hover:text-[#D91F26] ${
-              active ? 'text-[#D91F26]' : 'text-gray-900'
-            }`
+            const cls = onDark
+              ? `whitespace-nowrap text-[14px] font-medium tracking-tight transition-colors ${
+                  active ? 'text-white' : 'text-white/65 hover:text-white'
+                }`
+              : `whitespace-nowrap text-[13px] 2xl:text-[14px] font-semibold tracking-tight transition-colors hover:text-[#D91F26] ${
+                  active ? 'text-[#D91F26]' : 'text-gray-900'
+                }`
             return (
-              <li key={link.key}>
+              <li key={link.key} className="relative flex flex-col items-center">
                 {link.external ? (
                   <a href={link.href} target="_blank" rel="noopener noreferrer" className={cls}>
                     {labelFor(link.key, link.label)}
@@ -422,6 +374,12 @@ export default function MarketingNavbar({
                   <Link href={link.href} className={cls}>
                     {labelFor(link.key, link.label)}
                   </Link>
+                )}
+                {onDark && active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-2 size-1 rounded-full bg-mkt-accent"
+                  />
                 )}
               </li>
             )
@@ -435,80 +393,21 @@ export default function MarketingNavbar({
           <a
             href="/downloads/SwisFX.apk"
             download="SwisFX.apk"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-full border border-[#D91F26] text-[13px] font-semibold text-[#D91F26] hover:bg-[#D91F26] hover:text-white transition-colors"
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-full border text-[13px] font-semibold transition-colors ${
+              onDark
+                ? 'border-white/25 text-white/85 hover:border-white/60 hover:bg-white/10 hover:text-white'
+                : 'border-[#D91F26] text-[#D91F26] hover:bg-[#D91F26] hover:text-white'
+            }`}
           >
             <Download className="w-4 h-4 shrink-0" strokeWidth={2} />
             Download APK
           </a>
-          {/* Desktop-terminal download: icon button opens a Windows / macOS
-              picker on click. Windows ships the signed-later .exe installer;
-              macOS ships a .dmg (coming soon until a Mac build is provided). */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setTerminalMenuOpen((v) => !v)}
-              aria-haspopup="menu"
-              aria-expanded={terminalMenuOpen}
-              aria-label="Download Desktop Terminal"
-              title="Download Desktop Terminal"
-              className={`inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#D91F26] transition-colors ${
-                terminalMenuOpen ? 'bg-[#D91F26] text-white' : 'text-[#D91F26] hover:bg-[#D91F26] hover:text-white'
-              }`}
-            >
-              <Monitor className="w-4 h-4 shrink-0" strokeWidth={2} />
-            </button>
-            {terminalMenuOpen && (
-              <>
-                {/* click-outside backdrop */}
-                <button
-                  type="button"
-                  aria-hidden="true"
-                  tabIndex={-1}
-                  onClick={() => setTerminalMenuOpen(false)}
-                  className="fixed inset-0 z-40 cursor-default"
-                />
-                <div
-                  role="menu"
-                  className="absolute right-0 top-full mt-2 z-50 w-60 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl"
-                >
-                  <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-widest text-gray-400">
-                    Desktop Terminal
-                  </div>
-                  {/* Windows */}
-                  <a
-                    href="/downloads/SwisFXTerminal-Setup-1.0.1.exe"
-                    download="SwisFXTerminal-Setup.exe"
-                    role="menuitem"
-                    onClick={() => setTerminalMenuOpen(false)}
-                    className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-semibold text-gray-900 hover:bg-[#D91F26]/10 hover:text-[#D91F26] transition-colors"
-                  >
-                    <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="currentColor" aria-hidden="true">
-                      <path d="M3 5.6 10.3 4.6v6.9H3V5.6Zm0 12.8 7.3 1v-6.8H3v5.8Zm8.2 1.1L21 21V12.4h-9.8v7.1Zm0-14.9v7.1H21V3l-9.8 1.6Z" />
-                    </svg>
-                    Download for Windows
-                  </a>
-                  {/* macOS — coming soon until a Mac-built .dmg is provided */}
-                  <div
-                    role="menuitem"
-                    aria-disabled="true"
-                    className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-semibold text-gray-400 cursor-not-allowed"
-                    title="macOS build coming soon"
-                  >
-                    <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="currentColor" aria-hidden="true">
-                      <path d="M16.4 12.9c0-2.2 1.8-3.3 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.8-.8-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.5 2.2 2.6 2.2 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.1-2.3s-2.1-.8-2.1-3.2ZM14.3 6.3c.6-.7 1-1.7.9-2.7-.8 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6.9.1 1.8-.5 2.5-1.2Z" />
-                    </svg>
-                    <span className="flex-1">Download for macOS</span>
-                    <span className="text-[9px] font-bold uppercase tracking-wide rounded bg-gray-100 px-1.5 py-0.5 text-gray-400">Soon</span>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
           {showCta && (showAppLink ? (
             <Button
               variant="primary"
+              size="sm"
               href="/dashboard"
-              className="px-5 py-2 rounded-full"
+              className="rounded-full"
             >
               Open App
             </Button>
@@ -516,29 +415,30 @@ export default function MarketingNavbar({
             <>
               <Link
                 href="/auth/portal"
-                className="inline-flex items-center justify-center whitespace-nowrap px-3.5 py-2 rounded-full border border-gray-900 text-[13px] font-semibold text-gray-900 hover:bg-gray-900 hover:text-white transition-colors"
+                className={`inline-flex items-center justify-center whitespace-nowrap px-5 py-2 rounded-full border text-[13px] font-semibold transition-colors ${
+                  onDark
+                    ? 'border-white/30 text-white hover:border-white hover:bg-white hover:text-black'
+                    : 'border-gray-900 text-gray-900 hover:bg-gray-900 hover:text-white'
+                }`}
               >
                 {t('nav.login')}
               </Link>
               <Button
                 variant="primary"
+                size="sm"
                 href="/auth/register"
-                className="whitespace-nowrap px-3.5 py-2 text-[13px] rounded-full"
+                className="whitespace-nowrap"
               >
                 {ctaLabel}
               </Button>
             </>
           ))}
-          <LangMenu />
         </div>
 
-        {/* Mobile: language picker sits next to the hamburger so phones
-            aren't locked out of switching languages. */}
         <div className="lg:hidden ml-auto flex items-center gap-0.5">
-          <LangMenu compact />
           <button
             type="button"
-            className="p-2 -mr-2 text-gray-900"
+            className={`p-2 -mr-2 ${onDark ? 'text-white' : 'text-gray-900'}`}
             aria-label="Toggle menu"
             onClick={() => setOpen((v) => !v)}
           >
@@ -639,35 +539,14 @@ export default function MarketingNavbar({
                 Download APK
               </a>
             </li>
-            <li>
-              <a
-                href="/downloads/SwisFXTerminal-Setup-1.0.1.exe"
-                download="SwisFXTerminal-Setup.exe"
-                onClick={() => setOpen(false)}
-                className="inline-flex w-full items-center justify-center gap-1.5 px-5 py-2.5 rounded-full border border-[#D91F26] text-[#D91F26] text-sm font-semibold hover:bg-[#D91F26] hover:text-white transition-colors"
-              >
-                <Monitor className="w-4 h-4" strokeWidth={2} />
-                Terminal for Windows
-              </a>
-            </li>
-            <li>
-              <span
-                aria-disabled="true"
-                title="macOS build coming soon"
-                className="inline-flex w-full items-center justify-center gap-1.5 px-5 py-2.5 rounded-full border border-gray-200 text-gray-400 text-sm font-semibold cursor-not-allowed"
-              >
-                <Monitor className="w-4 h-4" strokeWidth={2} />
-                Terminal for macOS
-                <span className="text-[9px] font-bold uppercase tracking-wide rounded bg-gray-100 px-1.5 py-0.5">Soon</span>
-              </span>
-            </li>
             {showCta && (
               <li className="flex items-center gap-3 pt-3 border-t border-gray-200">
                 {showAppLink ? (
                   <Button
                     variant="primary"
+                    size="sm"
                     href="/dashboard"
-                    className="px-5 py-2 rounded-full"
+                    className="rounded-full"
                   >
                     Open App
                   </Button>
@@ -682,8 +561,9 @@ export default function MarketingNavbar({
                     </Link>
                     <Button
                       variant="primary"
+                      size="sm"
                       href="/auth/register"
-                      className="px-5 py-2 rounded-full"
+                      className="rounded-full"
                     >
                       {ctaLabel}
                     </Button>

@@ -18,8 +18,8 @@ const BOTTOM_LINKS: { id: 'privacy' | 'terms' | 'risk' | 'vuln'; href: string }[
 export default function Disclaimer({ minimal = false }: DisclaimerProps) {
   const { t } = useLang()
   return (
-    <footer className="bg-[#D91F26] text-white/85 text-xs">
-      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-12 md:py-16">
+    <footer className="bg-mkt-deep text-white/70 text-xs">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-section-tight">
         <Link href="/" aria-label="SwisFX home" className="inline-block mb-8">
           <span className="inline-flex items-center bg-white rounded-xl px-4 py-2 shadow-[0_8px_20px_rgba(0,0,0,0.12)]">
             <Image
@@ -50,7 +50,7 @@ export default function Disclaimer({ minimal = false }: DisclaimerProps) {
         )}
 
         <div
-          className={`${minimal ? '' : 'mt-10'} pt-6 ${minimal ? '' : 'border-t border-white/25'} flex flex-col md:flex-row md:items-center md:justify-between gap-3`}
+          className={`${minimal ? '' : 'mt-10'} pt-6 ${minimal ? '' : 'border-t border-white/15'} flex flex-col md:flex-row md:items-center md:justify-between gap-3`}
         >
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {BOTTOM_LINKS.map((link) => (

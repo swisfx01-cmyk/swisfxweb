@@ -1,12 +1,23 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { dict, LANGS, LANG_STORAGE_KEY, type Lang } from './dict'
+import { createContext, useCallback, useContext, type ReactNode } from 'react'
+import { dict } from './dict'
 
+/**
+ * The marketing site is English-only.
+ *
+ * It used to default to French and restore whatever language the visitor
+ * had previously picked from `localStorage`. Both are gone: the picker
+ * was removed from the navbar, and a stored `fr` with no control to
+ * change it would have stranded returning visitors in a language they
+ * could no longer switch out of.
+ *
+ * `t()` stays — forty components call it, and the English strings are
+ * the source of truth in `dict.en`. The other dictionaries are still in
+ * `dict.ts`, unreferenced; re-enabling a language means restoring the
+ * picker and the `lang` state here, not re-translating anything.
+ */
 interface LangContextValue {
-  lang: Lang
-  setLang: (l: Lang) => void
-  toggleLang: () => void
   t: (key: string) => string
 }
 
@@ -25,59 +36,13 @@ function resolveKey(tree: Record<string, unknown>, key: string): string | undefi
   return typeof cur === 'string' ? cur : undefined
 }
 
-interface LangProviderProps {
-  children: ReactNode
-  defaultLang?: Lang
-}
+export function LangProvider({ children }: { children: ReactNode }) {
+  // Returns the key itself when a string is missing, which is the same
+  // behaviour as before and makes a gap visible on the page rather than
+  // rendering an empty element.
+  const t = useCallback((key: string): string => resolveKey(dict.en, key) ?? key, [])
 
-export function LangProvider({ children, defaultLang = 'fr' }: LangProviderProps) {
-  const [lang, setLangState] = useState<Lang>(defaultLang)
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(LANG_STORAGE_KEY) as Lang | null
-      if (saved && LANGS.some((l) => l.code === saved)) setLangState(saved)
-    } catch {
-      /* localStorage unavailable; keep default */
-    }
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.lang = lang
-  }, [lang])
-
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l)
-    try {
-      window.localStorage.setItem(LANG_STORAGE_KEY, l)
-    } catch {
-      /* ignore */
-    }
-  }, [])
-
-  // Cycles through every available language in LANGS order — kept for
-  // callers that predate the 4-language dropdown.
-  const toggleLang = useCallback(() => {
-    const i = LANGS.findIndex((l) => l.code === lang)
-    const next = LANGS[(i + 1) % LANGS.length]
-    if (next) setLang(next.code)
-  }, [lang, setLang])
-
-  const t = useCallback(
-    (key: string): string => {
-      const primary = resolveKey(dict[lang], key)
-      if (primary !== undefined) return primary
-      const fallback = resolveKey(dict.en, key)
-      return fallback ?? key
-    },
-    [lang],
-  )
-
-  return (
-    <LangContext.Provider value={{ lang, setLang, toggleLang, t }}>
-      {children}
-    </LangContext.Provider>
-  )
+  return <LangContext.Provider value={{ t }}>{children}</LangContext.Provider>
 }
 
 export function useLang(): LangContextValue {

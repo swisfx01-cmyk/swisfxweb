@@ -2,7 +2,8 @@
 
 import Eyebrow from './ui/Eyebrow'
 import ExploreLink from './ui/ExploreLink'
-import { HEADING_SECTION } from './ui/headings'
+import { HEADING_SECTION, HEADING_MUTED } from './ui/headings'
+import ScrollReveal from '@/landing/components/animations/ScrollReveal'
 import { useLang } from '@/landing/i18n/LangProvider'
 
 interface Coin {
@@ -25,9 +26,10 @@ const COINS: Coin[] = [
 export default function Crypto() {
   const { t } = useLang()
   return (
-    <section className="bg-white">
-      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-12 md:py-16">
-        <div className="relative bg-gray-50 rounded-[2rem] px-6 md:px-10 lg:px-16 py-20 md:py-28 overflow-hidden">
+    <section className="bg-mkt-canvas">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-section-tight">
+        <ScrollReveal>
+        <div className="relative bg-mkt-subtle rounded-3xl px-6 md:px-10 lg:px-16 py-section overflow-hidden">
           {COINS.map((coin, i) => (
             <div
               key={i}
@@ -46,17 +48,18 @@ export default function Crypto() {
           <div className="relative max-w-2xl mx-auto text-center">
             <Eyebrow>{t('crypto.eyebrow')}</Eyebrow>
             <h2 className={`mt-4 ${HEADING_SECTION}`}>
-              {t('crypto.titleA')} <span className="text-[#D91F26]">{t('crypto.titleB')}</span>
+              {t('crypto.titleA')} <span className={HEADING_MUTED}>{t('crypto.titleB')}</span>
             </h2>
-            <p className="mt-6 text-base md:text-lg text-gray-700 leading-relaxed">
+            <p className="mt-6 text-base md:text-lg text-mkt-ink-secondary leading-relaxed">
               {t('crypto.lead')}
             </p>
-            <p className="mt-4 text-xs italic text-gray-600">{t('crypto.regulated')}</p>
+            <p className="mt-4 text-xs italic text-mkt-ink-secondary">{t('crypto.regulated')}</p>
             <div className="mt-6 flex justify-center">
               <ExploreLink>{t('crypto.explore')}</ExploreLink>
             </div>
           </div>
         </div>
+        </ScrollReveal>
       </div>
     </section>
   )

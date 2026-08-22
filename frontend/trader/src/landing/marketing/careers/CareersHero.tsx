@@ -24,7 +24,7 @@ export default function CareersHero() {
               takes more than skills: we need to be all in.
             </p>
             <div className="mt-7">
-              <Button variant="primary" className="px-6 py-3 rounded-md">
+              <Button variant="primary">
                 Check our Manifesto
               </Button>
             </div>

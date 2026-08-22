@@ -3,22 +3,24 @@
 import Image from 'next/image'
 import Eyebrow from './ui/Eyebrow'
 import ExploreLink from './ui/ExploreLink'
-import { HEADING_SECTION } from './ui/headings'
+import { HEADING_SECTION, HEADING_MUTED } from './ui/headings'
+import ScrollReveal from '@/landing/components/animations/ScrollReveal'
 import { useLang } from '@/landing/i18n/LangProvider'
 
 export default function AboutUs() {
   const { t } = useLang()
   return (
-    <section className="bg-white">
-      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-20 md:py-28">
+    <section className="bg-mkt-canvas">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 py-section">
+        <ScrollReveal>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 items-center">
           <div className="md:col-span-5">
             <Eyebrow>{t('about.eyebrow')}</Eyebrow>
             <h2 className={`mt-4 ${HEADING_SECTION}`}>
               {t('about.titleA')}{' '}
-              <span className="text-[#D91F26]">{t('about.titleB')}</span>
+              <span className={HEADING_MUTED}>{t('about.titleB')}</span>
             </h2>
-            <p className="mt-6 text-base md:text-lg text-gray-700 leading-relaxed">
+            <p className="mt-6 text-base md:text-lg text-mkt-ink-secondary leading-relaxed">
               {t('about.lead')}
             </p>
             <div className="mt-6">
@@ -42,6 +44,7 @@ export default function AboutUs() {
             </div>
           </div>
         </div>
+        </ScrollReveal>
       </div>
     </section>
   )
