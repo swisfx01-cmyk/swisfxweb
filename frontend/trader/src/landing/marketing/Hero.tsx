@@ -5,30 +5,28 @@ import Button from './ui/Button'
 import { useLang } from '@/landing/i18n/LangProvider'
 
 /**
- * Hero — the photograph, scaled back and pinned bottom-right on black.
+ * Hero — the photograph, on black.
  *
- * The section's aspect ratio IS the file's (1672/941), so `object-cover`
- * has nothing to crop and nothing to letterbox. That is the only way to
- * get the reference's look with this asset:
+ * Two crops of the same scene, one per orientation. Neither carries
+ * `priority`: that would emit a preload link for BOTH files (~3.7 MB
+ * combined) on every visit regardless of viewport. next/image defaults
+ * to `loading="lazy"`, and a lazy image inside a `display:none` branch
+ * is never fetched at all, so exactly one of these downloads. Being
+ * above the fold, the matching one still starts immediately — it just
+ * does not get a preload hint.
  *
- *   `object-cover` on a viewport-shaped box crops ~18% of the height —
- *   the runner's head goes behind the navbar and his feet are cut off.
+ * Desktop: the section is sized to the landscape file so `object-cover`
+ * has nothing to crop and nothing to letterbox. Neither fit mode works
+ * on a viewport-shaped box — cover loses ~18% of the height (the
+ * runner's head ends up behind the navbar), and contain draws a visible
+ * rectangle, because the picture's content reaches its own edges (the
+ * wet floor along the bottom measures luminance 68, the smoke on the
+ * right 111). From there it is scaled back and pinned bottom-right, so
+ * the only black it leaves is against the edges that are already black
+ * (top 6, left 15). The smoke edge is held off the right and faded.
  *
- *   `object-contain` fits the whole frame but draws a visible rectangle.
- *   The picture's content reaches its own edges (measured: the wet floor
- *   along the bottom peaks at luminance 68, the smoke on the right at
- *   111), so the "invisible black bars" idea does not survive contact
- *   with the file — the boundary reads as a pasted-in box.
- *
- *   Matching the ratio avoids both, and shrinking from there is only
- *   safe toward the bottom-right: the floor (68) and the smoke (111)
- *   must stay flush with an edge or the cut shows, while the top (6) and
- *   left (15) are black and can be given as much room as the composition
- *   wants. The smoke edge is held off the right and faded, which is what
- *   lets the runner sit at x 60-92% rather than hard against the frame.
- *
- * Phones keep a viewport-height section and pan the crop to the runner,
- * because a 16:9 band on a tall screen is a letterbox strip.
+ * Mobile: the portrait crop, with the copy in the black band at the top
+ * of the frame rather than centred over the runner.
  *
  * All three headline lines are the ones that were already here.
  */
@@ -39,36 +37,44 @@ export default function Hero() {
   // component out of `(landing)/layout.tsx` where ~30 routes mount it.
   return (
     <section className="relative -mt-16 min-h-[88svh] overflow-hidden bg-black md:-mt-[68px] md:aspect-[1672/860] md:min-h-0">
-      {/* The picture is scaled back and pinned to the bottom, so the wet
-          floor still meets the section's bottom edge. The black it leaves
-          above and to the left costs nothing: those edges of the file are
-          already black (measured luminance 6 and 15), so the join cannot
-          be seen. The right edge is the exception — the smoke runs bright
-          to the frame (111) — so it is held off the right and that one
-          edge is faded out below. */}
-      <div className="absolute inset-0 md:inset-auto md:bottom-0 md:right-[4%] md:h-[88%] md:aspect-[1672/941]">
+      {/* Portrait crop — phones only. */}
+      <div className="absolute inset-0 md:hidden">
+        <Image
+          src="/assets/homepage-mobile.png"
+          alt=""
+          fill
+          sizes="100vw"
+          className="object-cover object-center"
+        />
+      </div>
+
+      {/* Landscape crop — md and up. */}
+      <div className="absolute bottom-0 right-[4%] hidden aspect-[1672/941] h-[88%] md:block">
         <Image
           src="/assets/homepage.png"
           alt=""
           fill
-          priority
-          sizes="(max-width: 768px) 100vw, 85vw"
-          className="object-cover object-[72%_45%] md:object-center"
+          sizes="85vw"
+          className="object-cover object-center"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[12%] bg-gradient-to-l from-black to-transparent md:block"
+          className="pointer-events-none absolute inset-y-0 right-0 w-[12%] bg-gradient-to-l from-black to-transparent"
         />
       </div>
 
-      {/* The left of the frame is already black; this only guarantees
-          contrast where the streaks reach across on narrow screens. */}
+      {/* Scrims: down the frame on a phone, where the copy sits above the
+          runner; across it on desktop, where the copy sits beside him. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-r from-black via-black/45 to-transparent md:via-black/15 md:to-40%"
+        className="absolute inset-0 bg-gradient-to-b from-black via-black/70 to-transparent md:hidden"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 hidden bg-gradient-to-r from-black via-black/15 to-transparent to-40% md:block"
       />
 
-      <div className="absolute inset-0 z-10 flex items-center px-6 pt-16 md:px-12 md:pt-8 lg:px-20">
+      <div className="absolute inset-0 z-10 flex flex-col items-start justify-start px-6 pt-28 md:justify-center md:px-12 md:pt-8 lg:px-20">
         <div className="max-w-2xl">
           <h1 className="font-display font-semibold leading-[1.06] tracking-[-0.03em] text-[clamp(2rem,3.9vw,4rem)]">
             <span className="text-white">{t('hero.headlineA')}</span>
