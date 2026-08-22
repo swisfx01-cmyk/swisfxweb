@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from packages.common.src.database import get_db, AsyncSessionLocal
+from packages.common.src.binance_symbols import BINANCE_PAIRS
 from packages.common.src.redis_client import redis_client
 from packages.common.src.schemas import InstrumentResponse, TickData
 from packages.common.src.instrumentation import get_rate_limiter
@@ -30,12 +31,9 @@ _TV_RESOLUTION_TO_BINANCE: dict[str, str] = {
     "60": "1h", "240": "4h", "D": "1d", "1D": "1d",
 }
 
-# Platform symbol → Binance REST pair (crypto only)
-_BINANCE_PAIRS: dict[str, str] = {
-    "BTCUSD": "BTCUSDT", "ETHUSD": "ETHUSDT", "LTCUSD": "LTCUSDT",
-    "XRPUSD": "XRPUSDT", "SOLUSD": "SOLUSDT", "BNBUSD": "BNBUSDT",
-    "DOGEUSD": "DOGEUSDT", "ADAUSD": "ADAUSDT",
-}
+# Platform symbol → Binance REST pair, from the shared registry. Kept under
+# the old private name so the rest of this module reads unchanged.
+_BINANCE_PAIRS: dict[str, str] = BINANCE_PAIRS
 
 
 async def _fetch_binance_klines(

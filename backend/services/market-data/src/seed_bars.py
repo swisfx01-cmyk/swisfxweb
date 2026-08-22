@@ -37,12 +37,8 @@ _TF_TO_BINANCE_INTERVAL: dict[str, str] = {
     "1h": "1h", "4h": "4h", "1d": "1d",
 }
 
-# Platform symbol → Binance REST pair
-BINANCE_PAIRS: dict[str, str] = {
-    "BTCUSD": "BTCUSDT", "ETHUSD": "ETHUSDT", "LTCUSD": "LTCUSDT",
-    "XRPUSD": "XRPUSDT", "SOLUSD": "SOLUSDT", "BNBUSD": "BNBUSDT",
-    "DOGEUSD": "DOGEUSDT", "ADAUSD": "ADAUSDT",
-}
+# Platform symbol → Binance REST pair, from the shared registry.
+from packages.common.src.binance_symbols import BINANCE_PAIRS  # noqa: E402
 
 BARS_COUNT = 500
 

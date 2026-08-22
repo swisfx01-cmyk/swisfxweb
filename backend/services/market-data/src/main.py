@@ -24,6 +24,7 @@ from .infoway_feed import InfowayFeed
 from .corecen_lp_feed import CorecenLPFeed
 from .bar_aggregator import BarAggregator
 from .seed_bars import seed as seed_bars
+from . import binance_backfill
 from .spread_cache import StreamSpreadCache, RELOAD_INTERVAL_SEC
 from .store import OHLCStore, TickStore
 
@@ -118,6 +119,7 @@ class MarketDataService:
 
         await self.spread_cache.reload_if_stale(force=True)
         await self._seed_last_mid_from_redis()
+        await self._seed_last_price_from_bars()
 
         tasks = [
             asyncio.create_task(self.feed.start()),
@@ -127,6 +129,7 @@ class MarketDataService:
             asyncio.create_task(self._stale_quote_refresher()),
             asyncio.create_task(self.aggregator.run_aggregation_loop()),
             asyncio.create_task(self._auto_seed_bars()),
+            asyncio.create_task(self._binance_history_loop()),
         ]
         if self._infoway_watchdog_armed:
             tasks.append(asyncio.create_task(self._infoway_fallback_watchdog()))
@@ -196,6 +199,65 @@ class MarketDataService:
                 logger.info("Seeded last mid from Redis for %d symbols (stale refresh eligible)", n)
         except Exception as exc:
             logger.warning("Seed last_mid from Redis failed: %s", exc)
+
+    async def _seed_last_price_from_bars(self) -> None:
+        """Last-resort last-known price: the newest stored candle's close.
+
+        `_seed_last_mid_from_redis` above recovers the last quote from Redis,
+        but Redis is volatile — a flushed cache, a fresh VPS or a wiped volume
+        leaves it empty and every symbol renders as "-" until the first live
+        tick lands. `ohlc_bars` is durable and, thanks to the backfill loop,
+        deep. So for any Binance symbol still without a price we publish its
+        newest stored close as the opening quote.
+
+        Published with stale=True: it is history, not a live tick. That flag
+        is what stops SL/TP, stop-out and liquidation from acting on it (see
+        `is_tick_stale`), so a cold start can never trigger a phantom close —
+        it only gives the UI something truthful to show instead of a dash.
+        """
+        from packages.common.src.bars_store import read_bars
+        from packages.common.src.binance_symbols import BINANCE_PAIRS
+        from packages.common.src.database import AsyncSessionLocal
+        from .feed_handler import SPREAD_RANGE
+
+        missing = [s for s in BINANCE_PAIRS if s not in self._last_quote]
+        if not missing:
+            return
+        seeded = 0
+        try:
+            async with AsyncSessionLocal() as session:
+                for symbol in missing:
+                    for tf in ("1m", "5m", "1h", "1d"):
+                        bars = await read_bars(session, symbol, tf, limit=1)
+                        if not bars:
+                            continue
+                        close = float(bars[-1]["close"])
+                        if close <= 0:
+                            continue
+                        lo, hi = SPREAD_RANGE.get(symbol, (0.0, 0.0))
+                        half = ((lo + hi) / 2.0) / 2.0 or close * 0.0002
+                        b0, a0 = close - half, close + half
+                        self._last_mid[symbol] = close
+                        self._last_quote[symbol] = (b0, a0)
+                        # Aged past the stale threshold so the refresher
+                        # republishes it on its next sweep too.
+                        self._last_live_mono[symbol] = (
+                            time.monotonic() - STALE_TICK_AFTER_SEC - 1.0
+                        )
+                        bid, ask = self.spread_cache.widen(symbol, b0, a0)
+                        ts_dt = datetime.now(timezone.utc)
+                        ts = ts_dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{ts_dt.microsecond // 1000:03d}Z"
+                        await publish_price(symbol, bid, ask, ts, stale=True)
+                        seeded += 1
+                        break
+        except Exception as exc:
+            logger.warning("Seed last price from stored bars failed: %s", exc)
+            return
+        if seeded:
+            logger.info(
+                "Seeded last-known price from stored bars for %d symbol(s) "
+                "(marked stale — display only, never drives SL/TP)", seeded,
+            )
 
     async def _stale_quote_refresher(self) -> None:
         while self.running:
@@ -479,6 +541,37 @@ class MarketDataService:
             await seed_bars()
         except Exception as exc:
             logger.warning("Auto-seed bars failed: %s", exc)
+
+    async def _binance_history_loop(self) -> None:
+        """Keep `ohlc_bars` deep and hole-free for every Binance symbol.
+
+        This is the store the chart actually reads. The live aggregator only
+        writes candles it watched form, so every restart, redeploy or feed
+        outage leaves a hole that nothing else would ever go back for — the
+        "candle break" this loop exists to remove.
+
+        Runs shortly after boot (letting the feed settle first), then hourly.
+        Each pass is idempotent: `ohlc_bars` is keyed on (symbol, tf, ts) and
+        every write is an upsert, so re-running is free and a pass interrupted
+        by a restart simply resumes from what the store is missing.
+        """
+        try:
+            await asyncio.sleep(15.0)
+        except asyncio.CancelledError:
+            raise
+        while self.running:
+            try:
+                await binance_backfill.run_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("Binance history pass failed: %s", exc)
+            # Hourly. 1m bars top up far more often than that via the live
+            # aggregator; this pass is for depth and for healing holes.
+            for _ in range(360):
+                if not self.running:
+                    return
+                await asyncio.sleep(10)
 
     async def shutdown(self):
         logger.info("Shutting down Market Data Service...")

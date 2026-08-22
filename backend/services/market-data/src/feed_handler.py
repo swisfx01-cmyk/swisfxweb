@@ -15,17 +15,17 @@ from typing import Dict, List, Optional
 import websockets
 
 from packages.common.src.redis_client import redis_client
+from packages.common.src.binance_symbols import (
+    PAIR_TO_SYMBOL, WS_BASE, default_decimals, default_spread,
+)
 
 logger = logging.getLogger("market-data.feed")
 
-BINANCE_WS = "wss://stream.binance.com:9443/ws"
-BINANCE_MAP = {
-    "btcusdt": "BTCUSD",
-    "ethusdt": "ETHUSD",
-    "ltcusdt": "LTCUSD",
-    "xrpusdt": "XRPUSD",
-    "solusdt": "SOLUSD",
-}
+# Both derived from the shared registry — this file used to carry its own
+# five-pair copy while the gateway and the bar seeder carried eight, which is
+# why BNBUSD / DOGEUSD / ADAUSD had chart history but never a live price.
+BINANCE_WS = WS_BASE
+BINANCE_MAP = dict(PAIR_TO_SYMBOL)
 LIVE_CRYPTO_SYMBOLS = set(BINANCE_MAP.values())
 
 INSTRUMENTS: Dict[str, dict] = {
@@ -52,6 +52,9 @@ INSTRUMENTS: Dict[str, dict] = {
     "LTCUSD":  {"base_price": 95.0,     "category": "crypto",      "pip": 0.01,    "decimals": 2},
     "XRPUSD":  {"base_price": 0.52,     "category": "crypto",      "pip": 0.0001,  "decimals": 4},
     "SOLUSD":  {"base_price": 145.0,    "category": "crypto",      "pip": 0.01,    "decimals": 2},
+    "BNBUSD":  {"base_price": 600.0,    "category": "crypto",      "pip": 0.01,    "decimals": 2},
+    "DOGEUSD": {"base_price": 0.16,     "category": "crypto",      "pip": 0.00001, "decimals": 5},
+    "ADAUSD":  {"base_price": 0.62,     "category": "crypto",      "pip": 0.0001,  "decimals": 4},
     "EURCHF":  {"base_price": 0.9340,   "category": "forex_minor", "pip": 0.0001,  "decimals": 5},
     "GBPCHF":  {"base_price": 1.1180,   "category": "forex_minor", "pip": 0.0001,  "decimals": 5},
     "AUDJPY":  {"base_price": 98.50,    "category": "forex_minor", "pip": 0.01,    "decimals": 3},
@@ -92,6 +95,9 @@ SPREAD_RANGE: Dict[str, tuple] = {
     "LTCUSD":  (0.05,    0.15),
     "XRPUSD":  (0.0002,  0.0008),
     "SOLUSD":  (0.05,    0.20),
+    "BNBUSD":  (0.10,    0.40),
+    "DOGEUSD": (0.00002, 0.00008),
+    "ADAUSD":  (0.0002,  0.0008),
     "EURCHF":  (0.00010, 0.00030),
     "GBPCHF":  (0.00015, 0.00040),
     "AUDJPY":  (0.010,   0.030),
@@ -342,9 +348,13 @@ class FeedSimulator:
                                 continue
 
                             price = float(data["p"])
-                            info = INSTRUMENTS[symbol]
-                            decimals = info["decimals"]
-                            spread_lo, spread_hi = SPREAD_RANGE[symbol]
+                            info = INSTRUMENTS.get(symbol)
+                            decimals = (
+                                info["decimals"] if info else default_decimals(price)
+                            )
+                            spread_lo, spread_hi = SPREAD_RANGE.get(
+                                symbol, default_spread(price)
+                            )
                             spread = random.uniform(spread_lo, spread_hi)
                             half = spread / 2.0
                             bid = round(price - half, decimals)
